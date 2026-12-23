@@ -25,9 +25,14 @@ jobs:
           - { platform: linux-x64, os: ubuntu-24.04, container: 'ubuntu:22.04' }
           - { platform: linux-arm64, os: ubuntu-24.04-arm, container: 'ubuntu:22.04' }
           - { platform: macos-arm64, os: macos-15 }
+          - { platform: macos-x64, os: macos-15-intel }
+          - { platform: windows-x64, os: windows-2025, shell: 'msys2 {0}' }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
-    timeout-minutes: 20
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: ${{ matrix.shell || 'sh' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -37,14 +42,19 @@ jobs:
           binary=dist/yamlisp-${{ matrix.platform }}/yamlisp
           if [ "$(uname)" = Darwin ]; then
             otool -L "$binary"
-            ! otool -L "$binary" | grep -E '/(opt/homebrew|usr/local)/'
+            if otool -L "$binary" | grep -qE '/(opt/homebrew|usr/local)/'; then
+              echo "The binary depends on Homebrew" >&2
+              exit 1
+            fi
           else
             ldd "$binary"
           fi
       - uses: actions/upload-artifact@v7
         with:
           name: yamlisp-${{ matrix.platform }}
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
           if-no-files-found: error
 
   test:
@@ -56,9 +66,14 @@ jobs:
           - { platform: linux-x64, os: ubuntu-24.04, container: 'debian:bookworm-slim' }
           - { platform: linux-arm64, os: ubuntu-24.04-arm, container: 'debian:bookworm-slim' }
           - { platform: macos-arm64, os: macos-15 }
+          - { platform: macos-x64, os: macos-15-intel }
+          - { platform: windows-x64, os: windows-2025 }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: ${{ matrix.container && 'sh' || 'bash' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -68,7 +83,7 @@ jobs:
       - name: Install curl
         if: runner.os == 'Linux'
         run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
-      - run: scripts/test-binary.sh dist/yamlisp-${{ matrix.platform }}.tar.gz
+      - run: scripts/test-binary.sh dist/yamlisp-${{ matrix.platform }}.*
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -82,7 +97,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --verify-tag --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check a tarball from build-binary.sh on a machine without SBCL or Quicklisp.
+# Check an archive from build-binary.sh on a machine without SBCL or Quicklisp.
 #
 #   scripts/test-binary.sh dist/yamlisp-linux-arm64.tar.gz
 set -eu
@@ -13,11 +13,25 @@ if command -v sbcl; then
   exit 1
 fi
 
-mkdir "$work/app" "$work/bin" "$work/home"
-tar -xzf "$1" -C "$work/app" --strip-components 1
-ln -s "$work/app/yamlisp" "$work/bin/yamlisp"
+mkdir "$work/archive" "$work/bin" "$work/home"
+case $1 in
+  *.zip)
+    unzip -q "$1" -d "$work/archive"
+    mv "$work"/archive/* "$work/app"
+    export PATH="$work/app:$PATH"
+    root=$(cygpath -m "$root")
+    USERPROFILE=$(cygpath -w "$work/home")
+    export USERPROFILE
+    ;;
+  *)
+    tar -xzf "$1" -C "$work/archive"
+    mv "$work"/archive/* "$work/app"
+    # Through a link, as a package manager would install it.
+    ln -s "$work/app/yamlisp" "$work/bin/yamlisp"
+    export PATH="$work/bin:$PATH"
+    ;;
+esac
 export HOME="$work/home"
-export PATH="$work/bin:$PATH"
 unset QUICKLISP_HOME SBCL_HOME
 cd "$work"
 

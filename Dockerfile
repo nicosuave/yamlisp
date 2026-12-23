@@ -7,7 +7,7 @@ RUN curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o /tmp/quicklisp.lisp 
          --eval '(quicklisp-quickstart:install :path "/opt/quicklisp/")' \
  && rm /tmp/quicklisp.lisp
 RUN sbcl --non-interactive --load /opt/quicklisp/setup.lisp \
-         --eval '(ql:quickload (list :cl-libyaml :fiveam :alexandria :cl-ppcre :serapeum :com.inuoe.jzon))'
+         --eval '(ql:quickload (list :cffi :fiveam :alexandria :cl-ppcre :serapeum :com.inuoe.jzon))'
 # Used by examples/libraries.
 RUN sbcl --non-interactive --load /opt/quicklisp/setup.lisp \
          --eval '(ql:quickload (list :hunchentoot :cl-who :drakma :sqlite :sxql :esrap :trivia :lparallel))'
@@ -17,6 +17,7 @@ ENV QUICKLISP_HOME=/opt/quicklisp LANG=C.UTF-8
 COPY yamlisp.asd /opt/yamlisp/
 COPY src /opt/yamlisp/src
 COPY bin /opt/yamlisp/bin
+COPY scripts /opt/yamlisp/scripts
 COPY tests /opt/yamlisp/tests
 COPY examples /opt/yamlisp/examples
 RUN /opt/yamlisp/bin/yamlisp -e t

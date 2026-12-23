@@ -1,10 +1,11 @@
 (defsystem "yamlisp"
   :description "Common Lisp written as valid YAML"
   :version "0.1.0"
-  :depends-on ("cl-libyaml" "cffi" "uiop")
+  :depends-on ("cffi" "uiop")
   :pathname "src/"
   :serial t
   :components ((:file "package")
+               (:file "libyaml")
                (:file "yaml")
                (:file "reader")
                (:file "compile")

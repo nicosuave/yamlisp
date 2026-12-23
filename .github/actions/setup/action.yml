@@ -18,13 +18,26 @@ runs:
       shell: sh
       run: brew install sbcl libyaml openssl@3
 
+    - name: Install packages (Windows)
+      if: runner.os == 'Windows'
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: zip
+        pacboy: sbcl:p libyaml:p openssl:p sqlite3:p
+
+    - name: Name DLLs as the examples' libraries expect (Windows)
+      if: runner.os == 'Windows'
+      shell: msys2 {0}
+      run: cp "$MINGW_PREFIX/bin/libsqlite3-0.dll" "$MINGW_PREFIX/bin/sqlite3.dll"
+
     - name: Install Quicklisp
+      if: runner.os != 'Windows'
       shell: sh
-      run: |
-        curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o "$RUNNER_TEMP/quicklisp.lisp"
-        cd "$RUNNER_TEMP"
-        echo "4a7a5c2aebe0716417047854267397e24a44d0cce096127411e9ce9ccfeb2c17  quicklisp.lisp" > quicklisp.sha256
-        if command -v sha256sum; then sha256sum -c quicklisp.sha256; else shasum -a 256 -c quicklisp.sha256; fi
-        sbcl --non-interactive --load quicklisp.lisp \
-          --eval "(quicklisp-quickstart:install :path \"$HOME/quicklisp/\")"
-        echo "QUICKLISP_HOME=$HOME/quicklisp" >> "$GITHUB_ENV"
+      run: .github/actions/setup/quicklisp.sh
+
+    - name: Install Quicklisp (Windows)
+      if: runner.os == 'Windows'
+      shell: msys2 {0}
+      run: .github/actions/setup/quicklisp.sh

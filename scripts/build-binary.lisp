@@ -6,7 +6,7 @@
 ;;; many libraries need them, so they go in the executable.
 (defvar *contribs*
   '("sb-bsd-sockets" "sb-cltl2" "sb-concurrency" "sb-introspect" "sb-md5"
-    "sb-posix" "sb-rotate-byte" "sb-sprof"))
+    "sb-posix" "sb-rotate-byte" #-win32 "sb-sprof"))
 (mapc #'require *contribs*)
 
 (asdf:initialize-source-registry
@@ -21,10 +21,11 @@
 
 (defun load-libyaml ()
   (let ((bundled (merge-pathnames #+darwin "lib/libyaml.dylib"
-                                  #-darwin "lib/libyaml.so"
+                                  #+win32 "lib/libyaml.dll"
+                                  #-(or darwin win32) "lib/libyaml.so"
                                   (truename sb-ext:*runtime-pathname*))))
     (cffi:load-foreign-library
-     (if (probe-file bundled) bundled 'libyaml.lib::libyaml))))
+     (if (probe-file bundled) bundled 'libyaml))))
 
 (defun load-quicklisp ()
   (let* ((home (uiop:getenv "QUICKLISP_HOME"))
@@ -50,7 +51,7 @@
   (dolist (system (asdf:already-loaded-systems))
     (asdf:register-immutable-system system))
   (asdf:clear-configuration)
-  (cffi:close-foreign-library 'libyaml.lib::libyaml)
+  (cffi:close-foreign-library 'libyaml)
   (uiop:call-image-dump-hook)
   (sb-ext:save-lisp-and-die path :executable t
                                  :toplevel #'start
