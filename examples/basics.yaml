@@ -1,0 +1,42 @@
+# Each top-level item is a form. `head: args` is a call.
+
+- defun factorial:
+    - [n]
+    - "Quoted scalars are strings, so this is a docstring."
+    - if:
+        - [<, n, 2]
+        - 1
+        - \*: [n, {factorial: {1-: n}}]
+
+- defun classify:
+    - [n]
+    - cond:
+        - [zerop, n]: \:zero
+        - [minusp, n]: \:negative
+        - [evenp, n]: \:even
+        - t: \:odd
+
+- defun greet:
+    - [name, \&key, [greeting, "Hello"]]
+    - format: [nil, "~a, ~a!", greeting, name]
+
+- format: [t, "10! = ~a~%", {factorial: 10}]
+- format: [t, "~s ~s~%", {classify: 0}, {classify: 7}]
+
+- format:
+    - t
+    - "~a~%"
+    - greet:
+        - "world"
+        - :greeting: "Howdy"
+
+- let:
+    - - squares:
+          loop for x from 1 to 5 collect: {\*: [x, x]}
+        total: 0
+    - dolist:
+        - [square, squares]
+        - incf: [total, square]
+    - format: [t, "~a sums to ~a~%", squares, total]
+
+- format: [t, "~a~%", {sort: [{list: [3, 1, 2]}, \#'<]}]

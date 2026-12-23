@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs yamlisp with the local SBCL, or in the `yamlisp` Docker image without one.
+if command -v sbcl >/dev/null 2>&1; then
+  root=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+  exec sbcl --noinform --end-runtime-options \
+    --no-sysinit --no-userinit --disable-debugger \
+    --load "$root/bin/boot.lisp" --eval "(yamlisp:main)" --end-toplevel-options "$@"
+fi
+exec docker run --rm -i -v "$PWD:/work" yamlisp "$@"

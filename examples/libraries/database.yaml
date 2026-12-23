@@ -1,0 +1,40 @@
+# Query an in-memory SQLite database, with the SQL built by SxQL.
+
+- ql:quickload:
+    - !quote [\:sqlite, \:sxql]
+    - :silent: t
+
+- defun query:
+    - [db, statement]
+    - multiple-value-bind:
+        - [sql, parameters]
+        - sxql:yield: statement
+        - format: [t, "~a ~s~%", sql, parameters]
+        - apply: [\#'sqlite:execute-to-list, db, sql, parameters]
+
+- sqlite:with-open-database:
+    - [db, ":memory:"]
+    - sqlite:execute-non-query:
+        - db
+        - "create table languages (name text, year integer)"
+    - loop:
+        - for
+        - [name, year]
+        - in
+        - !quote [["Lisp", 1958], ["ML", 1973], ["YAML", 2001]]
+        - do
+        - sqlite:execute-non-query:
+            - db
+            - "insert into languages values (?, ?)"
+            - name
+            - year
+    - format:
+        - t
+        - "~s~%"
+        - query:
+            - db
+            - sxql:select:
+                - [\:name, \:year]
+                - sxql:from: \:languages
+                - sxql:where: [[\:<, \:year, 2000]]
+                - sxql:order-by: [[\:desc, \:year]]

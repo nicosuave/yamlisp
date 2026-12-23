@@ -1,0 +1,34 @@
+# Serve a page with Hunchentoot, build its HTML with CL-WHO, fetch it with Drakma.
+
+- ql:quickload:
+    - !quote [\:hunchentoot, \:cl-who, \:drakma]
+    - :silent: t
+
+- hunchentoot:define-easy-handler:
+    - [greet, \:uri, "/greet"]
+    - [[name, \:init-form, "world"]]
+    - cl-who:with-html-output-to-string:
+        - [out]
+        - - \:html
+          - - \:body
+            - [\:h1, \:class, "greeting", "Hello, ", {cl-who:esc: name}]
+            - - \:ul
+              - dolist:
+                  - [item, !quote ["yaml", "lisp"]]
+                  - cl-who:htm: [[\:li, {cl-who:str: item}]]
+
+- let:
+    - - server:
+          make-instance:
+            - !quote hunchentoot:easy-acceptor
+            - :address: "127.0.0.1"
+              :port: 4242
+              :access-log-destination: ~
+              :message-log-destination: ~
+    - hunchentoot:start: server
+    - unwind-protect:
+        - write-line:
+            drakma:http-request:
+              - "http://127.0.0.1:4242/greet"
+              - :parameters: !quote [["name", ., "<YAML>"]]
+        - hunchentoot:stop: server

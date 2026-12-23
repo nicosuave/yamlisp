@@ -1,0 +1,24 @@
+# Count primes across worker threads with lparallel.
+
+- ql:quickload: [\:lparallel, \:silent, t]
+
+- defun prime-p:
+    - [n]
+    - and:
+        - \>: [n, 1]
+        - loop for d from 2 to: [{isqrt: n}, never, {zerop: {mod: [n, d]}}]
+
+- setf: [lparallel:*kernel*, {lparallel:make-kernel: 4}]
+
+- unwind-protect:
+    - let:
+        - - numbers:
+              loop for n below 100000 collect: n
+            answer:
+              lparallel:future: {\*: [6, 7]}
+        - format:
+            - t
+            - "~a primes below 100000~%"
+            - lparallel:pcount-if: [\#'prime-p, numbers]
+        - format: [t, "future: ~a~%", {lparallel:force: answer}]
+    - lparallel:end-kernel: [\:wait, t]

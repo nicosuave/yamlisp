@@ -1,0 +1,48 @@
+# Parse a log with cl-ppcre, serapeum and alexandria, and print it as JSON with jzon.
+
+- ql:quickload:
+    - !quote [\:alexandria, \:serapeum, \:cl-ppcre, \:com.inuoe.jzon]
+    - :silent: t
+
+- defpackage:
+    - \:libraries-demo
+    - [\:use, \:cl]
+    - [\:local-nicknames, [\:jzon, \:com.inuoe.jzon]]
+- in-package: \:libraries-demo
+
+- defparameter:
+    - \*log*
+    - |
+      2026-12-01 GET /index 200
+      2026-12-01 GET /missing 404
+      2026-12-02 POST /login 200
+
+# A binding macro from cl-ppcre around a hash table from serapeum.
+- defun parse-line:
+    - [line]
+    - ppcre:register-groups-bind:
+        - [date, method, path, [!function parse-integer, status]]
+        - ['(\S+) (\S+) (\S+) (\d+)', line]
+        - serapeum:dict: ["date", date, "method", method, "path", path, "status", status]
+
+# A threading macro from serapeum.
+- defparameter:
+    - \*requests*
+    - serapeum:~>>:
+        - \*log*
+        - serapeum:lines
+        - [mapcar, !quote parse-line]
+
+- format:
+    - t
+    - "~a~%"
+    - jzon:stringify:
+        - \*requests*
+        - :pretty: t
+
+- format:
+    - t
+    - "statuses: ~a~%"
+    - mapcar:
+        - alexandria:curry: [!function gethash, "status"]
+        - \*requests*
