@@ -33,6 +33,12 @@
     (string-trim '(#\Space #\Newline)
                  (subseq text 0 (search (format nil "~%~%") text)))))
 
+(defun quicklisp-hint (condition)
+  (if (and (typep condition 'package-error)
+           (equal (package-error-package condition) "QL"))
+      " Quicklisp was not found in ~/quicklisp or $QUICKLISP_HOME."
+      ""))
+
 (defun read-all (text node)
   "Read every form in TEXT with the Lisp reader."
   (handler-case
@@ -42,7 +48,8 @@
               until (eq form eof)
               collect form))
     (error (e)
-      (fail node "cannot read ~s: ~a" text (first-paragraph e)))))
+      (fail node "cannot read ~s: ~a~a" text (first-paragraph e)
+            (quicklisp-hint e)))))
 
 (defun read-atoms (node)
   (let ((*readtable* (or *atom-readtable* (make-atom-readtable))))
