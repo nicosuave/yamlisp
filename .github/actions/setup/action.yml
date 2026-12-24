@@ -13,31 +13,10 @@ runs:
         $sudo apt-get install -y --no-install-recommends \
           sbcl libyaml-0-2 libssl3 libsqlite3-0 curl ca-certificates
 
-    - name: Install packages (macOS, Apple silicon)
-      if: runner.os == 'macOS' && runner.arch == 'ARM64'
+    - name: Install packages (macOS)
+      if: runner.os == 'macOS'
       shell: sh
       run: brew install sbcl libyaml openssl@3
-
-    # Homebrew has no prebuilt packages for Intel. Compiling SBCL and its build
-    # tools takes over 25 minutes, so use SBCL's own build.
-    - name: Install packages (macOS, Intel)
-      if: runner.os == 'macOS' && runner.arch == 'X64'
-      shell: sh
-      env:
-        HOMEBREW_NO_INSTALL_UPGRADE: 1
-        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-      run: |
-        brew install libyaml
-        brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
-        cd "$RUNNER_TEMP"
-        name=sbcl-2.2.9-x86-64-darwin
-        curl -fsSL --retry 3 -o sbcl.tar.bz2 \
-          "https://downloads.sourceforge.net/project/sbcl/sbcl/2.2.9/$name-binary.tar.bz2"
-        echo "6f504b9282c83842c0601600f5e0663209b53b133125ec3334ff7a0bd0037ca6  sbcl.tar.bz2" |
-          shasum -a 256 -c -
-        tar -xjf sbcl.tar.bz2
-        cd "$name"
-        sudo env INSTALL_ROOT=/usr/local sh install.sh
 
     - name: Install packages (Windows)
       if: runner.os == 'Windows'

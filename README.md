@@ -26,7 +26,7 @@ builds that need no SBCL:
 | Platform | File |
 |---|---|
 | Linux x64, arm64 (glibc 2.35 or later) | `yamlisp-linux-x64.tar.gz`, `yamlisp-linux-arm64.tar.gz` |
-| macOS 15 or later, Apple silicon and Intel | `yamlisp-macos-arm64.tar.gz`, `yamlisp-macos-x64.tar.gz` |
+| macOS 15 or later, Apple silicon | `yamlisp-macos-arm64.tar.gz` |
 | Windows x64 | `yamlisp-windows-x64.zip` |
 
 ```sh
