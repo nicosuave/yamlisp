@@ -44,7 +44,7 @@
            (setf *source* "-e")
            (format t "~&~{~s~%~}"
                    (multiple-value-list
-                    (call-with-top-level-forms #'eval (second arguments)))))
+                    (call-with-top-level-forms #'evaluate (second arguments)))))
           ((and (string= command "--expand") (second arguments))
            (setf *source* (second arguments))
            (expand (slurp (second arguments))))
@@ -54,7 +54,7 @@
           (t
            (setf *args* (rest arguments))
            (if (string= command "-")
-               (call-with-top-level-forms #'eval (slurp "-"))
+               (call-with-top-level-forms #'evaluate (slurp "-"))
                (load-yaml command))))))
 
 (defun report-and-quit (condition hook)

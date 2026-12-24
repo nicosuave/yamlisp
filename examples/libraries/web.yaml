@@ -1,21 +1,28 @@
 # Serve a page with Hunchentoot, build its HTML with CL-WHO, fetch it with Drakma.
 
 - ql:quickload:
-    - !quote [\:hunchentoot, \:cl-who, \:drakma]
+    - !quote [hunchentoot, cl-who, drakma]
     - :silent: t
 
 - hunchentoot:define-easy-handler:
-    - [greet, \:uri, "/greet"]
-    - [[name, \:init-form, "world"]]
+    - - greet
+      - :uri: "/greet"
+    - - - name
+        - :init-form: "world"
     - cl-who:with-html-output-to-string:
         - [out]
-        - - \:html
-          - - \:body
-            - [\:h1, \:class, "greeting", "Hello, ", {cl-who:esc: name}]
-            - - \:ul
+        - - :html
+          - - :body
+            - - :h1
+              - :class: "greeting"
+              - "Hello, "
+              - cl-who:esc: name
+            - - :ul
               - dolist:
                   - [item, !quote ["yaml", "lisp"]]
-                  - cl-who:htm: [[\:li, {cl-who:str: item}]]
+                  - cl-who:htm:
+                      - - :li
+                        - cl-who:str: item
 
 - let:
     - - server:

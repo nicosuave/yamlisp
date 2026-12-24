@@ -1,7 +1,7 @@
 # Query an in-memory SQLite database, with the SQL built by SxQL.
 
 - ql:quickload:
-    - !quote [\:sqlite, \:sxql]
+    - !quote [sqlite, sxql]
     - :silent: t
 
 - defun query:
@@ -10,7 +10,7 @@
         - [sql, parameters]
         - sxql:yield: statement
         - format: [t, "~a ~s~%", sql, parameters]
-        - apply: [\#'sqlite:execute-to-list, db, sql, parameters]
+        - apply: [!function sqlite:execute-to-list, db, sql, parameters]
 
 - sqlite:with-open-database:
     - [db, ":memory:"]
@@ -34,7 +34,13 @@
         - query:
             - db
             - sxql:select:
-                - [\:name, \:year]
-                - sxql:from: \:languages
-                - sxql:where: [[\:<, \:year, 2000]]
-                - sxql:order-by: [[\:desc, \:year]]
+                - - :name
+                  - :year
+                - sxql:from: :languages
+                - sxql:where:
+                    - - :<
+                      - :year
+                      - 2000
+                - sxql:order-by:
+                    - - :desc
+                      - :year

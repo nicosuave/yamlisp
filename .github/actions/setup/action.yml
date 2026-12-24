@@ -25,12 +25,22 @@ runs:
         msystem: UCRT64
         update: true
         install: zip
-        pacboy: sbcl:p libyaml:p openssl:p sqlite3:p
+        pacboy: sbcl:p libyaml:p sqlite3:p
 
-    - name: Name DLLs as the examples' libraries expect (Windows)
+    - name: Provide the DLLs that the examples' libraries look for (Windows)
       if: runner.os == 'Windows'
       shell: msys2 {0}
-      run: cp "$MINGW_PREFIX/bin/libsqlite3-0.dll" "$MINGW_PREFIX/bin/sqlite3.dll"
+      run: |
+        cp "$MINGW_PREFIX/bin/libsqlite3-0.dll" "$MINGW_PREFIX/bin/sqlite3.dll"
+        # cl+ssl needs OpenSSL 3, and MSYS2 has a later one.
+        for directory in "/c/Program Files/OpenSSL/bin" "/c/Program Files/Git/mingw64/bin"; do
+          if [ -f "$directory/libssl-3-x64.dll" ]; then
+            cp "$directory/libssl-3-x64.dll" "$directory/libcrypto-3-x64.dll" "$MINGW_PREFIX/bin/"
+            exit 0
+          fi
+        done
+        echo "OpenSSL 3 was not found" >&2
+        exit 1
 
     - name: Install Quicklisp
       if: runner.os != 'Windows'

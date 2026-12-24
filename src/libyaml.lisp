@@ -8,7 +8,7 @@
 (cffi:define-foreign-library libyaml
   (:darwin (:or "libyaml.dylib" "libyaml-0.2.dylib"
                 "/opt/homebrew/lib/libyaml.dylib" "/usr/local/lib/libyaml.dylib"))
-  (:windows (:or "libyaml-0-2.dll" "libyaml.dll" "yaml.dll"))
+  (:windows (:or "libyaml.dll" "libyaml-0-2.dll" "yaml.dll"))
   (t (:or "libyaml-0.so.2" "libyaml.so")))
 
 (cffi:use-foreign-library libyaml)
@@ -31,8 +31,10 @@
   (line size-t)
   (column size-t))
 
-;;; Alias, sequence and mapping events hold a prefix of these slots: an alias
-;;; has only the anchor, and collections have only the anchor and tag.
+(cffi:defcenum collection-style
+  :any :block :flow)
+
+;;; An alias event holds only the first of these slots.
 (cffi:defcstruct scalar
   (anchor :string)
   (tag :string)
@@ -41,6 +43,13 @@
   (plain-implicit :int)
   (quoted-implicit :int)
   (style scalar-style))
+
+;;; Sequence and mapping events have the same layout.
+(cffi:defcstruct collection
+  (anchor :string)
+  (tag :string)
+  (implicit :int)
+  (style collection-style))
 
 (cffi:defcstruct event
   (type event-type)
@@ -65,6 +74,11 @@
   (parser :pointer) (input :pointer) (size size-t))
 (cffi:defcfun "yaml_parser_parse" :int (parser :pointer) (event :pointer))
 (cffi:defcfun "yaml_event_delete" :void (event :pointer))
+
+(defun mark-index (pointer type slot)
+  "The zero-based character offset of the mark in SLOT."
+  (cffi:foreign-slot-value (cffi:foreign-slot-pointer pointer type slot)
+                           '(:struct mark) 'index))
 
 (defun mark-position (pointer type slot)
   "The one-based line and column of the mark in SLOT."

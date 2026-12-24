@@ -72,7 +72,7 @@ case $(uname) in
     ;;
   *)
     licenses=$MINGW_PREFIX/share/licenses
-    cp "$MINGW_PREFIX/bin/libyaml-0-2.dll" "$out/lib/libyaml.dll"
+    cp "$MINGW_PREFIX/bin/libyaml.dll" "$out/lib/libyaml.dll"
     license libyaml "$licenses/libyaml"
     license sbcl "$licenses/sbcl"
     # Windows looks for an executable's DLLs beside it.

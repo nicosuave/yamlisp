@@ -6,18 +6,18 @@
     - if:
         - [<, n, 2]
         - 1
-        - \*: [n, {factorial: {1-: n}}]
+        - cl:*: [n, {factorial: {1-: n}}]
 
 - defun classify:
     - [n]
     - cond:
-        - [zerop, n]: \:zero
-        - [minusp, n]: \:negative
-        - [evenp, n]: \:even
-        - t: \:odd
+        - [zerop, n]: :zero
+        - [minusp, n]: :negative
+        - [evenp, n]: :even
+        - t: :odd
 
 - defun greet:
-    - [name, \&key, [greeting, "Hello"]]
+    - [name, &key, [greeting, "Hello"]]
     - format: [nil, "~a, ~a!", greeting, name]
 
 - format: [t, "10! = ~a~%", {factorial: 10}]
@@ -32,11 +32,11 @@
 
 - let:
     - - squares:
-          loop for x from 1 to 5 collect: {\*: [x, x]}
+          loop for x from 1 to 5 collect: {cl:*: [x, x]}
         total: 0
     - dolist:
         - [square, squares]
         - incf: [total, square]
     - format: [t, "~a sums to ~a~%", squares, total]
 
-- format: [t, "~a~%", {sort: [{list: [3, 1, 2]}, \#'<]}]
+- format: [t, "~a~%", {sort: [{list: [3, 1, 2]}, !function <]}]

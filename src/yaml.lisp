@@ -49,6 +49,9 @@
        (list :anchor (slot 'anchor)))
      (when (member type '(:scalar :sequence-start :mapping-start))
        (list :tag (slot 'tag)))
+     (when (member type '(:sequence-start :mapping-start))
+       (list :flow-p (eq (cffi:foreign-slot-value data '(:struct collection) 'style)
+                         :flow)))
      (when (eq type :scalar)
        ;; Uses the length, so an embedded NUL does not cut the text short.
        (list :text (cffi:foreign-string-to-lisp (slot 'value)
@@ -74,10 +77,54 @@
            (multiple-value-bind (line column)
                (mark-position event '(:struct event) 'start-mark)
              (list* type line column
+                    :start (mark-index event '(:struct event) 'start-mark)
+                    :end (mark-index event '(:struct event) 'end-mark)
                     (event-properties
                      type
                      (cffi:foreign-slot-pointer event '(:struct event) 'data)))))
       (yaml-event-delete event))))
+
+;;; Comments
+;;;
+;;; YAML reads `- #'car` as an empty item and a comment, which would silently
+;;; turn a function into NIL. Such a comment is an error unless it has a line of
+;;; its own, outside [] and {}.
+
+(defun lisp-syntax-p (text start)
+  "True if the # at START begins Lisp syntax such as #'car, #\\a or #xFF."
+  (flet ((at (offset)
+           (if (< (+ start offset) (length text))
+               (char text (+ start offset))
+               #\Space)))
+    (or (find (at 1) "'\\:(.+|")
+        (and (char-equal (at 1) #\p) (char= (at 2) #\"))
+        (and (char-equal (at 1) #\c) (char= (at 2) #\())
+        (let ((radix (case (char-downcase (at 1)) (#\x 16) (#\o 8) (#\b 2))))
+          (and radix
+               (digit-char-p (at 2) radix)
+               (loop for offset from 2
+                     for char = (at offset)
+                     while (alphanumericp char)
+                     always (digit-char-p char radix)))))))
+
+(defun check-comments (text start end flow-p)
+  "Signal an error if TEXT from START to END has a comment that looks like Lisp."
+  (loop for hash = (position #\# text :start start :end end)
+        while hash
+        do (let ((line-start (1+ (or (position #\Newline text :end hash :from-end t)
+                                     -1))))
+             (when (and (lisp-syntax-p text hash)
+                        (or flow-p
+                            (find-if-not (lambda (c) (find c '(#\Space #\Tab))) text
+                                         :start line-start :end hash)))
+               (let ((token (subseq text hash
+                                    (position-if (lambda (c) (find c '(#\Space #\Tab #\Return #\Newline #\, #\] #\})))
+                                                 text :start hash))))
+                 (fail (make-node :line (1+ (count #\Newline text :end hash))
+                                  :column (1+ (- hash line-start)))
+                       "YAML reads ~a as a comment; write \\~a, or put a space after the # of a comment"
+                       token token)))
+             (setf start (or (position #\Newline text :start hash :end end) end)))))
 
 ;;; Tree building
 
@@ -104,9 +151,24 @@
   "Parse TEXT and return the root node of each YAML document in it."
   (call-with-parser
    (lambda (parser)
-     (let ((anchors (make-hash-table :test 'equal)))
+     (let ((anchors (make-hash-table :test 'equal))
+           (position 0)
+           (open-collections '()))      ; true for each one written with [] or {}
        (labels
-           ((next () (next-event parser))
+           ((next ()
+              (let ((event (next-event parser)))
+                (destructuring-bind (type line column &key start end flow-p
+                                     &allow-other-keys)
+                    event
+                  (declare (ignore line column))
+                  ;; Only indicators, white space and comments lie between events.
+                  (when (< position start)
+                    (check-comments text position start (first open-collections)))
+                  (setf position (max position end))
+                  (case type
+                    ((:sequence-start :mapping-start) (push flow-p open-collections))
+                    ((:sequence-end :mapping-end) (pop open-collections))))
+                event))
             (build (event)
               (destructuring-bind (type line column &key anchor tag text plain-p
                                    &allow-other-keys)

@@ -8,7 +8,7 @@ Common Lisp written as valid YAML.
     - if:
         - [<, n, 2]
         - 1
-        - \*: [n, {factorial: {1-: n}}]
+        - cl:*: [n, {factorial: {1-: n}}]
 
 - format: [t, "10! = ~a~%", {factorial: 10}]
 ```
@@ -18,20 +18,52 @@ evaluated or compiled by SBCL. Existing functions, macros, classes and packages
 work directly, with no wrappers. Compiled YAML files are normal FASLs that Lisp
 code can call.
 
-## Run
+## Install
 
-Without a local SBCL, build the Docker image once. `bin/yamlisp` then uses it and
-can see files under the current directory.
+Each [release](https://github.com/nicosuave/yamlisp/releases) has standalone
+builds that need no SBCL:
+
+| Platform | File |
+|---|---|
+| Linux x64, arm64 (glibc 2.35 or later) | `yamlisp-linux-x64.tar.gz`, `yamlisp-linux-arm64.tar.gz` |
+| macOS 15 or later, Apple silicon and Intel | `yamlisp-macos-arm64.tar.gz`, `yamlisp-macos-x64.tar.gz` |
+| Windows x64 | `yamlisp-windows-x64.zip` |
+
+```sh
+curl -fsSL https://github.com/nicosuave/yamlisp/releases/latest/download/yamlisp-macos-arm64.tar.gz | tar -xz
+./yamlisp-macos-arm64/yamlisp -e '+: [1, 2]'
+```
+
+Keep the files in the folder together, and link to `yamlisp` from a directory on
+your `PATH`. The macOS builds are not notarized, so macOS blocks a copy
+downloaded with a browser. Use `curl` as above.
+
+Loading libraries needs [Quicklisp](https://www.quicklisp.org) in `~/quicklisp`
+or `$QUICKLISP_HOME`. yamlisp can install it:
+
+```sh
+curl -fsSLO https://beta.quicklisp.org/quicklisp.lisp
+yamlisp -e '[{load: "quicklisp.lisp"}, {quicklisp-quickstart:install: }]'
+```
+
+### From source
+
+`bin/yamlisp` uses a local SBCL, with libyaml and Quicklisp installed. Without
+SBCL it uses a Docker image, which can see files under the current directory:
 
 ```sh
 docker build -t yamlisp .
-bin/yamlisp examples/basics.yaml
-bin/yamlisp -e '+: [1, 2]'
-bin/yamlisp --expand examples/macros.yaml   # show the program as Lisp
 ```
 
-With SBCL installed, it needs libyaml and Quicklisp (`QUICKLISP_HOME`, or
-`~/quicklisp`). Arguments after the file are in `yamlisp:*args*`.
+## Run
+
+```sh
+yamlisp examples/basics.yaml
+yamlisp -e '+: [1, 2]'
+yamlisp --expand examples/macros.yaml   # show the program as Lisp
+```
+
+Arguments after the file are in `yamlisp:*args*`.
 
 ## Syntax
 
@@ -57,11 +89,17 @@ is how keyword arguments and slot options are written:
 ```yaml
 - sort:
     - names
-    - \#'string<
-    - :key: \#'string-downcase
+    - !function string<
+    - :key: !function string-downcase
 ```
 
-To write a list that starts with a keyword, use a sequence: `[\:use, \:cl]`.
+To write a list that starts with a keyword, use a sequence. This is `(:use :cl)`:
+
+```yaml
+- - :use
+  - :cl
+```
+
 An unquoted key may hold several atoms. Quoted keys are strings.
 
 **Let bindings and clauses.** A mapping inside a sequence gives a list of pairs:
@@ -76,10 +114,16 @@ An unquoted key may hold several atoms. Quoted keys are strings.
 A sequence value supplies several elements, so `x: [f, 2]` is `(x f 2)`. For
 `(x (f 2))`, write `x: {f: 2}`.
 
-**Backslash.** YAML reserves some characters at the start of a scalar:
-``- ? : , [ ] { } # & * ! | > ' " % @ ` ``. Put `\` before one to use it in Lisp:
-`\*standard-output*`, `\>=`, `\-`, `\:key`, `\#'car`, `\#\a`, `\&rest`. In block
-style, the keys `-:` and `:key:` need no backslash.
+**Reserved characters.** YAML gives these a meaning at the start of a scalar:
+``- ? : , [ ] { } # & * ! | > ' " % @ ` ``. For names that start with one:
+
+| Lisp | YAML |
+|---|---|
+| `:key` | `:key` in block style. Inside `[]` or `{}`, `\:key` |
+| `*`, `>=`, `*print-base*` | `cl:*`, `cl:>=`, `cl:*print-base*` |
+| `#'car` | `!function car` |
+| `&rest` | `&rest`, as its own item |
+| anything else, such as `*my-var*` or `#\a` | a backslash first: `\*my-var*`, `\#\a` |
 
 **Tags.**
 
@@ -94,12 +138,13 @@ style, the keys `-:` and `:key:` need no backslash.
 
 ### Watch for
 
-- `#` after a space starts a comment, so `- #'car` is silently `nil`. Write `\#'car`.
+- `#` after a space starts a comment. yamlisp rejects `- #'car` instead of reading
+  it as `nil`. Write `!function car` or `\#'car`.
 - Repeated mapping keys are invalid YAML and rejected. Use a sequence for
   repeated calls.
 - `true`, `false`, `null`, `yes` and `no` are ordinary symbols. Use `t` and `nil`.
-- `&rest` as its own item also works without a backslash, but PyYAML rejects a
-  file that does this twice with the same name.
+- PyYAML rejects a file that uses `&rest` twice, though that is valid YAML. To
+  support it, write `cl:&rest`.
 
 ## Libraries
 
@@ -107,7 +152,7 @@ Forms are evaluated one at a time, so a file can load a library and then use its
 symbols.
 
 ```yaml
-- ql:quickload: \:alexandria
+- ql:quickload: :alexandria
 - print: {alexandria:flatten: !quote [1, [2, [3]]]}
 ```
 
@@ -123,7 +168,7 @@ as they are:
 | [threads](examples/libraries/threads.yaml): count primes in parallel | lparallel |
 | [logs](examples/libraries/logs.yaml): turn a log into JSON | cl-ppcre, Serapeum, Alexandria, jzon |
 
-The Docker image includes these libraries. Others are downloaded when loaded.
+The Docker image includes these libraries. Otherwise Quicklisp downloads them.
 
 An ASDF system can mix YAML and Lisp files, in either direction. See
 [examples/system](examples/system/shapes.asd).
@@ -138,12 +183,12 @@ An ASDF system can mix YAML and Lisp files, in either direction. See
 From Lisp: `yamlisp:load-yaml`, `yamlisp:compile-yaml-file` and
 `yamlisp:read-forms`.
 
-## Test
+## Develop
 
 ```sh
-docker run --rm --entrypoint sbcl yamlisp --non-interactive \
-  --load /opt/quicklisp/setup.lisp \
-  --eval '(push #p"/opt/yamlisp/" asdf:*central-registry*)' \
-  --eval '(ql:quickload "yamlisp/tests")' \
-  --eval '(asdf:test-system "yamlisp")'
+scripts/test.sh                                                      # local SBCL
+docker run --rm --entrypoint /opt/yamlisp/scripts/test.sh yamlisp    # Docker image
 ```
+
+CI runs the tests on every push. Pushing a tag such as `v0.1.0` builds the
+binaries, tests each on a machine without SBCL, and publishes a release.

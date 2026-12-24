@@ -1,21 +1,27 @@
 # Classes, generic functions and conditions, used from report.lisp.
 
 - defpackage:
-    - \:shapes
-    - [\:use, \:cl]
-    - [\:export, \#:area, \#:circle, \#:square, \#:total-area, \#:bad-shape]
-- in-package: \:shapes
+    - :shapes
+    - - :use
+      - :cl
+    - - :export
+      - :area
+      - :circle
+      - :square
+      - :total-area
+      - :bad-shape
+- in-package: :shapes
 
 - defclass circle:
     - []
     - - radius:
-          :initarg: \:radius
+          :initarg: :radius
           :reader: radius
 
 - defclass square:
     - []
     - - side:
-          :initarg: \:side
+          :initarg: :side
           :reader: side
 
 - define-condition bad-shape:
@@ -24,11 +30,12 @@
 
 - defgeneric area:
     - [shape]
-    - [\:documentation, "The area of SHAPE."]
+    - - :documentation
+      - "The area of SHAPE."
 
 - defmethod area:
     - [[shape, circle]]
-    - \*: [pi, {expt: [{radius: shape}, 2]}]
+    - cl:*: [pi, {expt: [{radius: shape}, 2]}]
 
 - defmethod area:
     - [[shape, square]]
@@ -39,8 +46,8 @@
     - error: !quote bad-shape
 
 - defun total-area:
-    - [\&rest, shapes]
+    - [&rest, shapes]
     - reduce:
-        - \#'+
+        - !function +
         - alexandria:flatten: shapes
-        - :key: \#'area
+        - :key: !function area

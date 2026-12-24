@@ -1,6 +1,8 @@
 # A calculator whose grammar is written with Esrap's DEFRULE macro.
 
-- ql:quickload: [\:esrap, \:silent, t]
+- ql:quickload:
+    - :esrap
+    - :silent: t
 
 - defun fold:
     - [total, steps]
@@ -12,24 +14,31 @@
         - do
         - setf:
             - total
-            - funcall: [{find-symbol: [operator, \:cl]}, total, value]
+            - funcall: [{find-symbol: [operator, "COMMON-LISP"]}, total, value]
     - total
 
 - esrap:defrule int:
     - +: [[digit-char-p, character]]
-    - [\:lambda, [digits], {parse-integer: {esrap:text: digits}}]
+    - - :lambda
+      - [digits]
+      - parse-integer: {esrap:text: digits}
 
 - esrap:defrule parens:
     - and: ["(", sum, ")"]
-    - [\:function, second]
+    - - :function
+      - second
 
 - esrap:defrule product:
-    - and: [[or, int, parens], [\*, [and, [or, "*", "/"], [or, int, parens]]]]
-    - [\:destructure, [start, steps], {fold: [start, steps]}]
+    - and: [[or, int, parens], [cl:*, [and, [or, "*", "/"], [or, int, parens]]]]
+    - - :destructure
+      - [start, steps]
+      - fold: [start, steps]
 
 - esrap:defrule sum:
-    - and: [product, [\*, [and, [or, "+", "-"], product]]]
-    - [\:destructure, [start, steps], {fold: [start, steps]}]
+    - and: [product, [cl:*, [and, [or, "+", "-"], product]]]
+    - - :destructure
+      - [start, steps]
+      - fold: [start, steps]
 
 - dolist:
     - [text, !quote ["1+2*3", "2*(3+4)-5", "10/4"]]

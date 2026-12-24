@@ -1,14 +1,14 @@
 # !quasi, !unquote and !splice are backquote, comma and comma-at.
 
 - defmacro while:
-    - [condition, \&body, body]
+    - [condition, cl:&body, body]
     - !quasi
       loop:
         - unless: [!unquote condition, {return}]
         - !splice body
 
 - defmacro with-timing:
-    - [label, \&body, body]
+    - [label, cl:&body, body]
     - let:
         - - start: {gensym: "START"}
         - !quasi
@@ -20,7 +20,7 @@
                     - t
                     - "~a took ~d ticks~%"
                     - !unquote label
-                    - \-: [{get-internal-real-time}, !unquote start]
+                    - -: [{get-internal-real-time}, !unquote start]
 
 - let:
     - - n: 3
