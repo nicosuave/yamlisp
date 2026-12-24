@@ -16,7 +16,9 @@ fi
 mkdir "$work/archive" "$work/bin" "$work/home"
 case $1 in
   *.zip)
-    unzip -q "$1" -d "$work/archive"
+    # Windows' own tar reads zip files; the one in Git Bash does not.
+    "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$1")" \
+      -C "$(cygpath -w "$work/archive")"
     mv "$work"/archive/* "$work/app"
     export PATH="$work/app:$PATH"
     root=$(cygpath -m "$root")
