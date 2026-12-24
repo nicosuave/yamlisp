@@ -54,7 +54,12 @@ case $(uname) in
   Darwin)
     cp -L "$(brew --prefix libyaml)/lib/libyaml.dylib" "$out/lib/libyaml.dylib"
     license libyaml "$(brew --prefix libyaml)"
-    license sbcl "$(brew --prefix sbcl)"
+    # SBCL comes from Homebrew, or from its own installer in /usr/local.
+    if brew list sbcl >/dev/null 2>&1; then
+      license sbcl "$(brew --prefix sbcl)"
+    else
+      license sbcl /usr/local/share/doc/sbcl
+    fi
     # Homebrew's SBCL links to libraries by their Homebrew path. Ship those too.
     otool -L "$runtime" | awk '$1 ~ "^/(opt/homebrew|usr/local)/" { print $1 }' |
       while read -r library; do
