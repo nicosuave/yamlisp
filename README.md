@@ -190,5 +190,5 @@ scripts/test.sh                                                      # local SBC
 docker run --rm --entrypoint /opt/yamlisp/scripts/test.sh yamlisp    # Docker image
 ```
 
-CI runs the tests on every push. Pushing a tag such as `v0.1.0` builds the
+CI runs the tests on every pull request and on `main`. Pushing a tag such as `v0.1.0` builds the
 binaries, tests each on a machine without SBCL, and publishes a release.
