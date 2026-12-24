@@ -1,0 +1,53 @@
+name: Set up SBCL and Quicklisp
+description: Installs SBCL, the C libraries yamlisp and its examples use, and Quicklisp
+runs:
+  using: composite
+  steps:
+    - name: Install packages (Linux)
+      if: runner.os == 'Linux'
+      shell: sh
+      run: |
+        # Containers run as root and have no sudo.
+        sudo=$(command -v sudo || true)
+        $sudo apt-get update
+        $sudo apt-get install -y --no-install-recommends \
+          sbcl libyaml-0-2 libssl3 libsqlite3-0 curl ca-certificates
+
+    - name: Install packages (macOS)
+      if: runner.os == 'macOS'
+      shell: sh
+      run: brew install sbcl libyaml openssl@3
+
+    - name: Install packages (Windows)
+      if: runner.os == 'Windows'
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: zip
+        pacboy: sbcl:p libyaml:p sqlite3:p
+
+    - name: Provide the DLLs that the examples' libraries look for (Windows)
+      if: runner.os == 'Windows'
+      shell: msys2 {0}
+      run: |
+        cp "$MINGW_PREFIX/bin/libsqlite3-0.dll" "$MINGW_PREFIX/bin/sqlite3.dll"
+        # cl+ssl needs OpenSSL 3, and MSYS2 has a later one.
+        for directory in "/c/Program Files/OpenSSL/bin" "/c/Program Files/Git/mingw64/bin"; do
+          if [ -f "$directory/libssl-3-x64.dll" ]; then
+            cp "$directory/libssl-3-x64.dll" "$directory/libcrypto-3-x64.dll" "$MINGW_PREFIX/bin/"
+            exit 0
+          fi
+        done
+        echo "OpenSSL 3 was not found" >&2
+        exit 1
+
+    - name: Install Quicklisp
+      if: runner.os != 'Windows'
+      shell: sh
+      run: .github/actions/setup/quicklisp.sh
+
+    - name: Install Quicklisp (Windows)
+      if: runner.os == 'Windows'
+      shell: msys2 {0}
+      run: .github/actions/setup/quicklisp.sh

@@ -95,6 +95,17 @@
   (is (equal '((f 1) (g 2) h (i)) (forms "f: 1" "g: 2" "---" "- h" "- i:")))
   (is (equal '() (forms "# nothing"))))
 
+(test lisp-syntax-is-not-a-comment
+  (fails "<string>:1:3: YAML reads #'car as a comment; write \\#'car" "- #'car")
+  (fails "reads #\\a" "- f: #\\a")
+  (fails "reads #'car" "- !quote #'car")
+  (fails "<string>:2:3: YAML reads #:x" "- [f," "  #:x" "  ]")
+  (fails "reads #xFF" "- [f, #xFF" "  ]")
+  (fails "reads #'b" "- a #'b")
+  (is (equal '(nil a (f nil) b)
+             (forms "- # note" "- a # note" "#'whole line" "- f: [ # note" "    ~] #bad"
+                    "- b"))))
+
 (test errors-have-positions
   (fails "<string>:2:7: YAML syntax" "- a" "- *foo*")
   (fails "leading backslash" "- [:key, 1]")
@@ -128,6 +139,22 @@
       (is (= 42 (uiop:symbol-call :yl-load :answer)))
       (is (equal (truename path)
                  (symbol-value (find-symbol "*HERE*" :yl-load)))))))
+
+(defun messages (function)
+  "What FUNCTION prints about a file with a bad call on line 4, and its name."
+  (with-yaml-file (path "- in-package: :yamlisp-tests" "" "- defun fine: [[], 1]"
+                        "- defun bad-call:" "    - []" "    - car: [1, 2]")
+    (values (with-output-to-string (*error-output*)
+              (let ((*standard-output* (make-broadcast-stream)))
+                (funcall function path)))
+            (namestring path))))
+
+(test compiler-messages-name-the-yaml-line
+  (dolist (function (list #'load-yaml #'compile-yaml-file))
+    (multiple-value-bind (text path) (messages function)
+      (is (search (format nil "; file: ~a:4~%; in: DEFUN BAD-CALL" path) text)
+          "no YAML location in:~%~a" text)
+      (is (not (search ".lisp" text))))))
 
 (defun find-symbol-function (name package)
   (symbol-function (find-symbol name package)))

@@ -1,0 +1,101 @@
+# Builds and tests the standalone binaries. A tag such as v0.1.0 also publishes
+# them as a GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['**']
+    # Paths do not apply to tags.
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/setup/**
+      - scripts/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An old glibc, so that the binaries also run on older systems.
+          - { platform: linux-x64, os: ubuntu-24.04, container: 'ubuntu:22.04' }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, container: 'ubuntu:22.04' }
+          - { platform: macos-arm64, os: macos-15 }
+          - { platform: windows-x64, os: windows-2025, shell: 'msys2 {0}' }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: ${{ matrix.shell || 'sh' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: scripts/build-binary.sh ${{ matrix.platform }}
+      - name: Show linked libraries
+        run: |
+          binary=dist/yamlisp-${{ matrix.platform }}/yamlisp
+          if [ "$(uname)" = Darwin ]; then
+            otool -L "$binary"
+            if otool -L "$binary" | grep -qE '/(opt/homebrew|usr/local)/'; then
+              echo "The binary depends on Homebrew" >&2
+              exit 1
+            fi
+          else
+            ldd "$binary"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yamlisp-${{ matrix.platform }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, os: ubuntu-24.04, container: 'debian:bookworm-slim' }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, container: 'debian:bookworm-slim' }
+          - { platform: macos-arm64, os: macos-15 }
+          - { platform: windows-x64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: ${{ matrix.container && 'sh' || 'bash' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: yamlisp-${{ matrix.platform }}
+          path: dist
+      - name: Install curl
+        if: runner.os == 'Linux'
+        run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+      - run: scripts/test-binary.sh dist/yamlisp-${{ matrix.platform }}.*
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
